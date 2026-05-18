@@ -1,0 +1,23 @@
+# API 키 - 절대 커밋 금지
+.env
+
+# PyInstaller 빌드 산출물
+dist/
+build/
+*.spec
+
+# 배포 폴더
+배포/
+
+# 생성된 대시보드 HTML
+dashboard_*.html
+
+# Python 캐시
+__pycache__/
+*.pyc
+*.pyo
+
+# 오류 로그
+error.txt
+startup_error.txt
+run_log.txt
