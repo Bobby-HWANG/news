@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>뉴스 분석 대시보드</title>
+<style>
+  :root {
+    --blue: #1a73e8;
+    --blue-dark: #1557b0;
+    --bg: #f0f4f8;
+    --card: #ffffff;
+    --border: #dde3ea;
+    --text: #202124;
+    --sub: #5f6368;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .header {
+    background: var(--blue);
+    color: #fff;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .header-icon { font-size: 28px; }
+  .header h1 { font-size: 20px; font-weight: 700; }
+  .header p  { font-size: 12px; opacity: .8; margin-top: 2px; }
+
+  .main { max-width: 780px; margin: 40px auto; padding: 0 20px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+  }
+
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--sub); margin-bottom: 6px; }
+
+  .input-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .input-row .field { flex: 1; min-width: 160px; }
+
+  input[type=text], select {
+    width: 100%; padding: 10px 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; font-family: inherit;
+    outline: none; transition: border-color .2s;
+  }
+  input[type=text]:focus, select:focus { border-color: var(--blue); }
+
+  .hint { font-size: 11px; color: var(--sub); margin-top: 4px; }
+
+  .opt-row { display: flex; gap: 24px; align-items: center; margin-bottom: 24px; flex-wrap: wrap; }
+  .opt-row .field { display: flex; align-items: center; gap: 8px; }
+  .opt-row label { margin: 0; font-weight: 600; white-space: nowrap; }
+
+  input[type=number] {
+    width: 70px; padding: 8px 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; font-family: inherit; text-align: center;
+    outline: none;
+  }
+  input[type=number]:focus { border-color: var(--blue); }
+
+  .radio-group { display: flex; gap: 12px; }
+  .radio-group label { font-weight: 400; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 4px; margin: 0; }
+
+  .btn-analyze {
+    display: block; width: 100%;
+    padding: 14px;
+    background: var(--blue); color: #fff;
+    border: none; border-radius: 8px;
+    font-size: 16px; font-weight: 700;
+    font-family: inherit; cursor: pointer;
+    transition: background .2s;
+  }
+  .btn-analyze:hover:not(:disabled) { background: var(--blue-dark); }
+  .btn-analyze:disabled { background: #aaa; cursor: not-allowed; }
+
+  /* Progress */
+  .progress-wrap { margin-top: 24px; display: none; }
+  .progress-label { font-size: 13px; color: var(--sub); margin-bottom: 8px; }
+  .progress-bar-bg {
+    height: 10px; background: #e0e0e0; border-radius: 99px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; background: var(--blue); border-radius: 99px;
+    transition: width .4s ease; width: 0%;
+  }
+
+  /* Status log */
+  .log-box {
+    margin-top: 16px;
+    background: #1e1e1e; border-radius: 8px;
+    padding: 14px 16px; font-family: 'Consolas', monospace; font-size: 12px;
+    color: #d4d4d4; max-height: 200px; overflow-y: auto;
+    display: none;
+  }
+  .log-line { line-height: 1.7; }
+  .log-line.ok { color: #6fcf97; }
+  .log-line.err { color: #eb5757; }
+  .log-line.step { color: #61dafb; }
+
+  .error-msg {
+    margin-top: 16px; padding: 12px 16px;
+    background: #fff3f3; border: 1px solid #ffb3b3;
+    border-radius: 8px; color: #c0392b; font-size: 13px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">📰</div>
+  <div>
+    <h1>뉴스 분석 대시보드</h1>
+    <p>키워드 검색 → Gemini AI 분석 → HTML 리포트 자동 생성</p>
+  </div>
+</div>
+
+<div class="main">
+  <div class="card">
+    <div style="margin-bottom:20px;">
+      <label>🔍 검색 키워드</label>
+      <input type="text" id="kw" placeholder="예: 반도체, AI, 경제  (쉼표로 여러 키워드 입력)">
+      <div class="hint">여러 키워드는 쉼표(,)로 구분하세요.</div>
+    </div>
+
+    <div class="opt-row">
+      <div class="field">
+        <label>기사 수 (키워드당)</label>
+        <input type="number" id="cnt" value="30" min="10" max="100" step="10">
+        <span style="font-size:13px; margin-left:4px;">건</span>
+      </div>
+      <div class="field">
+        <label>정렬</label>
+        <div class="radio-group">
+          <label><input type="radio" name="sort" value="date" checked> 최신순</label>
+          <label><input type="radio" name="sort" value="sim"> 관련도순</label>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-analyze" id="btn" onclick="startAnalysis()">🚀 분석 시작</button>
+
+    <div class="progress-wrap" id="progWrap">
+      <div class="progress-label" id="progLabel">준비 중...</div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progBar"></div></div>
+    </div>
+    <div class="log-box" id="logBox"></div>
+    <div class="error-msg" id="errMsg"></div>
+  </div>
+</div>
+
+<script>
+let ctrl = null;
+
+async function startAnalysis() {
+  const kw  = document.getElementById('kw').value.trim();
+  const cnt = document.getElementById('cnt').value;
+  const sort = document.querySelector('input[name=sort]:checked').value;
+  const btn  = document.getElementById('btn');
+  const prog = document.getElementById('progWrap');
+  const bar  = document.getElementById('progBar');
+  const lbl  = document.getElementById('progLabel');
+  const log  = document.getElementById('logBox');
+  const err  = document.getElementById('errMsg');
+
+  if (!kw) { alert('키워드를 입력해주세요.'); return; }
+
+  // reset UI
+  btn.disabled = true; btn.textContent = '⏳ 분석 중...';
+  prog.style.display = 'block';
+  log.style.display  = 'block';
+  log.innerHTML = '';
+  err.style.display  = 'none';
+  bar.style.width = '0%';
+  lbl.textContent = '분석 시작...';
+
+  if (ctrl) ctrl.abort();
+  ctrl = new AbortController();
+
+  try {
+    const resp = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keywords: kw, count: parseInt(cnt), sort }),
+      signal: ctrl.signal,
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload) continue;
+        try {
+          const d = JSON.parse(payload);
+          if (d.error) {
+            addLog('❌ ' + d.error, 'err');
+            err.textContent = d.error;
+            err.style.display = 'block';
+            resetBtn();
+            return;
+          }
+          if (d.status) {
+            lbl.textContent = d.status;
+            addLog(d.status, d.status.includes('✅') || d.status.includes('완료') ? 'ok' : 'step');
+          }
+          if (d.pct !== undefined) {
+            bar.style.width = d.pct + '%';
+          }
+          if (d.done && d.html) {
+            lbl.textContent = '✅ 완료! 리포트를 여는 중...';
+            addLog('✅ 완료! 리포트 생성 성공', 'ok');
+
+            const bytes = Uint8Array.from(atob(d.html), c => c.charCodeAt(0));
+            const blob  = new Blob([bytes], { type: 'text/html; charset=utf-8' });
+            const url   = URL.createObjectURL(blob);
+            const win   = window.open(url, '_blank');
+            if (!win) {
+              const a = document.createElement('a');
+              a.href = url; a.download = 'news_report.html';
+              a.click();
+              addLog('📥 팝업이 차단되어 파일로 다운로드됩니다.', 'step');
+            }
+            resetBtn();
+          }
+        } catch(e) {}
+      }
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      addLog('❌ 오류: ' + e.message, 'err');
+      err.textContent = '오류: ' + e.message;
+      err.style.display = 'block';
+    }
+    resetBtn();
+  }
+}
+
+function addLog(msg, cls = '') {
+  const log = document.getElementById('logBox');
+  const now = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+  const div = document.createElement('div');
+  div.className = 'log-line ' + cls;
+  div.textContent = `[${now}] ${msg}`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function resetBtn() {
+  const btn = document.getElementById('btn');
+  btn.disabled = false;
+  btn.textContent = '🚀 분석 시작';
+}
+
+document.getElementById('kw').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startAnalysis();
+});
+</script>
+</body>
+</html>
